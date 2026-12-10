@@ -1,0 +1,20 @@
+services:
+  relay:
+    environment:
+      METRICS_PORT: "9100"
+  sqs-worker:
+    environment:
+      METRICS_PORT: "9100"
+  queue-metrics:
+    environment:
+      JOB_QUEUE_TRANSPORT: sqs-local
+      SQS_RUN_ID: "${STACK_RUN_ID:?Set by the disposable runner}"
+  collector:
+    ports: !reset []
+    command:
+      - --config.file=/etc/operations-monitoring/prometheus.sqs.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+      - --storage.tsdb.retention.size=128MB
+      - --query.max-concurrency=2
+      - --query.timeout=10s

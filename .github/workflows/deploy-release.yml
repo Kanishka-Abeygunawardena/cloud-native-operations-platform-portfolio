@@ -1,0 +1,46 @@
+name: Deploy approved release
+
+"on":
+  workflow_dispatch:
+    inputs:
+      request:
+        description: Independently reviewed nonsecret deploy or rollback bundle (JSON)
+        type: string
+        required: true
+
+permissions: {}
+concurrency:
+  group: approved-cloud-release
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Deliberate compile-time gate. Remove only in a separately approved activation PR.
+    if: ${{ false }}
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    env:
+      RELEASE_JSON: ${{ inputs.request }}
+      REVIEWED_SHA256: ${{ vars.OPS_DEPLOY_REQUEST_SHA256 }}
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - name: Validate reviewed request before authentication
+        id: prepare
+        run: python3 -B -m scripts.release_cli prepare-deploy
+      - name: Obtain temporary scoped deployer credentials
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          aws-region: ${{ steps.prepare.outputs.region }}
+          role-to-assume: ${{ steps.prepare.outputs.role }}
+          allowed-account-ids: ${{ steps.prepare.outputs.account }}
+          role-session-name: ${{ steps.prepare.outputs.session }}
+          role-duration-seconds: 900
+          unset-current-credentials: true
+          disable-retry: true
+      - name: Execute bounded deployment or compatible rollback
+        run: python3 -B -m scripts.release_cli deploy

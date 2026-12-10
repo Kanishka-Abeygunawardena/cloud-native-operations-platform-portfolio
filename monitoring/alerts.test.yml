@@ -1,0 +1,101 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 5s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="queue"}'
+        values: "1x6"
+      - series: 'operations_database_available{job="queue"}'
+        values: "1 0 0 0 1x2"
+      - series: 'operations_queue_sample_available{job="queue"}'
+        values: "1 0 0 0 1x2"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: DatabaseUnavailable
+        exp_alerts: []
+      - eval_time: 45s
+        alertname: DatabaseUnavailable
+        exp_alerts:
+          - exp_labels: {job: queue}
+            exp_annotations:
+              summary: Check PostgreSQL reachability, identity, and API readiness.
+      - eval_time: 45s
+        alertname: QueueSampleUnavailable
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations:
+              summary: Check the queue sampler, schema revision, and probe timeouts.
+      - eval_time: 1m
+        alertname: DatabaseUnavailable
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: QueueSampleUnavailable
+        exp_alerts: []
+
+  - interval: 15s
+    input_series:
+      - series: 'up{job="queue"}'
+        values: "1x8"
+      - series: 'operations_queue_sample_available{job="queue"}'
+        values: "1x7 0"
+      - series: 'operations_queue_oldest_runnable_seconds{job="queue"}'
+        values: "0 60 75 90 105 120 135 150 165"
+      - series: 'up{job="worker",instance="worker-1"}'
+        values: "1 0x6 1 1"
+      - series: 'up{job="worker",instance="worker-2"}'
+        values: "1 1 0x5 1 1"
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: WorkerMetricsUnavailable
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: WorkerMetricsUnavailable
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations:
+              summary: Check worker processes before investigating a growing backlog.
+      - eval_time: 1m15s
+        alertname: QueueWorkStalled
+        exp_alerts: []
+      - eval_time: 1m30s
+        alertname: QueueWorkStalled
+        exp_alerts:
+          - exp_labels: {job: queue}
+            exp_annotations:
+              summary: Check worker availability, errors, and lease recovery.
+      - eval_time: 2m
+        alertname: QueueWorkStalled
+        exp_alerts: []
+
+  - interval: 15s
+    input_series:
+      - series: 'up{job="api",instance="api-1"}'
+        values: "1 stale _ _ 1"
+      - series: 'up{job="queue"}'
+        values: "1x4"
+      - series: 'operations_queue_sample_available{job="queue"}'
+        values: "1 stale _ _ 1"
+      - series: 'operations_database_available{job="queue"}'
+        values: "1 stale _ _ 1"
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: ApiMetricsUnavailable
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations:
+              summary: Check the API process and its private metrics listener.
+      - eval_time: 45s
+        alertname: QueueSampleUnavailable
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations:
+              summary: Check the queue sampler, schema revision, and probe timeouts.
+      - eval_time: 45s
+        alertname: DatabaseUnavailable
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: ApiMetricsUnavailable
+        exp_alerts: []

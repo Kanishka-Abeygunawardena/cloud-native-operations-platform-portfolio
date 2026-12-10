@@ -1,0 +1,29 @@
+{{- include "operations.scope" . -}}
+{{- if eq .Values.stage "migration" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.migrationName }}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 120
+  template:
+    metadata:
+      labels:
+        component: migrate
+    spec:
+      {{- include "operations.pod" . | nindent 6 }}
+      restartPolicy: Never
+      containers:
+        - name: migration
+          image: {{ .Values.appImage | quote }}
+          imagePullPolicy: Never
+          command: [python, -m, cloud_native_operations_platform.kind_demo, migrate]
+          securityContext:
+            {{- include "operations.containerSecurity" . | nindent 12 }}
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          env:
+            {{- include "operations.databaseEnv" (dict "root" . "secret" "postgres-migrator" "role" "integration_migrator") | nindent 12 }}
+{{- end }}

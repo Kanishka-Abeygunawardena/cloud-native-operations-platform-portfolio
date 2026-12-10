@@ -1,0 +1,32 @@
+[project]
+name = "cloud-native-operations-platform"
+version = "0.1.0"
+description = "Durable background jobs with FastAPI, PostgreSQL, and optional SQS"
+readme = "README.md"
+authors = [
+    { name = "Kanishka Abeygunawardena" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "alembic>=1.20.0",
+    "fastapi>=0.163.2",
+    "prometheus-client==0.26.0",
+    "opentelemetry-sdk==1.45.2",
+    "psycopg[binary]>=3.3.6",
+    "pydantic-settings>=2.15.0",
+    "sqlalchemy>=2.0.54",
+    "uvicorn[standard]>=0.53.0",
+]
+
+[project.optional-dependencies]
+sqs = ["boto3==1.44.15", "botocore==1.44.15"]
+
+[build-system]
+requires = ["uv_build==0.13.10"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.1.1",
+]

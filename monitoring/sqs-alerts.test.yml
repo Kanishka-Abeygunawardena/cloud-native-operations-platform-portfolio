@@ -1,0 +1,50 @@
+rule_files:
+  - sqs-alerts.yml
+
+evaluation_interval: 5s
+
+tests:
+  - interval: 5s
+    input_series:
+      - series: 'operations_sqs_outbox_oldest_due_seconds{job="queue"}'
+        values: '0 90+0x12 0+0x3'
+      - series: 'operations_sqs_outbox_events{job="queue",state="parked"}'
+        values: '0 1+0x12 0+0x3'
+      - series: 'operations_sqs_messages{job="queue",queue="dead_letter",state="visible"}'
+        values: '0 1+0x12 0+0x3'
+      - series: 'operations_sqs_sample_available{job="queue",source="broker"}'
+        values: '1 0+0x12 1+0x3'
+      - series: 'operations_sqs_sample_available{job="queue",source="outbox"}'
+        values: '1+0x16'
+      - series: 'up{job="queue"}'
+        values: '1+0x16'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: SqsDispatchStalled
+        exp_alerts: []
+      - eval_time: 65s
+        alertname: SqsDispatchStalled
+        exp_alerts:
+          - exp_labels: {job: queue}
+            exp_annotations:
+              summary: The oldest due SQS outbox event has been waiting for dispatch.
+      - eval_time: 35s
+        alertname: SqsOutboxParked
+        exp_alerts:
+          - exp_labels: {job: queue, state: parked}
+            exp_annotations:
+              summary: Check the relay and review eligible events for replay.
+      - eval_time: 35s
+        alertname: SqsDeadLetterNonempty
+        exp_alerts:
+          - exp_labels: {job: queue, queue: dead_letter, state: visible}
+            exp_annotations:
+              summary: Review the local dead-letter queue.
+      - eval_time: 35s
+        alertname: SqsTelemetryUnavailable
+        exp_alerts:
+          - exp_annotations:
+              summary: Check the SQS sampler, PostgreSQL and the broker before interpreting backlog.
+      - eval_time: 70s
+        alertname: SqsTelemetryUnavailable
+        exp_alerts: []

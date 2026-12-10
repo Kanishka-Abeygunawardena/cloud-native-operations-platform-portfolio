@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["stage", "appImage", "databaseSystemId", "workerReplicas", "rolloutLabel", "migrationName"],
+  "properties": {
+    "stage": {"enum": ["database", "migration", "workloads"]},
+    "appImage": {"type": "string", "pattern": "^prometheus-container-test:[0-9a-f]{24}$|^operations-local:lint$"},
+    "databaseSystemId": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$"},
+    "workerReplicas": {"type": "integer", "minimum": 1, "maximum": 2},
+    "rolloutLabel": {"enum": ["initial", "rehearsal"]},
+    "migrationName": {"enum": ["migrate", "migrate-rejected"]}
+  }
+}

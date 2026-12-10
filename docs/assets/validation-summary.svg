@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="353" viewBox="0 0 800 353" role="img" aria-labelledby="title description">
+  <title id="title">Validation at a glance</title>
+  <desc id="description">Hosted validation of the AWS-accepted source passed 118 PostgreSQL checks, 19 Terraform mock plans and 83 managed SQS tests. In the December 2 local ARM64 benchmark, two workers at concurrency 16 completed a median 13.34 jobs per second on PostgreSQL and 15.01 on ElasticMQ.</desc>
+  <rect x="1" y="1" width="798" height="351" rx="22" fill="#101b2b" stroke="#40516a"/>
+  <g font-family="system-ui, -apple-system, sans-serif">
+    <text x="28" y="47" fill="#f2f6fc" font-size="28" font-weight="700">Validation at a glance</text>
+    <text x="28" y="73" fill="#b9c8db" font-size="15">Hosted checks on the AWS-accepted source · 9 Dec 2026</text>
+    <g fill="#1a2a40" stroke="#344860">
+      <rect x="28" y="94" width="236" height="74" rx="10"/>
+      <rect x="282" y="94" width="236" height="74" rx="10"/>
+      <rect x="536" y="94" width="236" height="74" rx="10"/>
+    </g>
+    <g fill="#85e6d5" font-size="29" font-weight="700">
+      <text x="46" y="129">118</text>
+      <text x="300" y="129">19</text>
+      <text x="554" y="129">83</text>
+    </g>
+    <g fill="#e1eafa" font-size="15">
+      <text x="46" y="152">PostgreSQL checks</text>
+      <text x="300" y="152">Terraform mock plans</text>
+      <text x="554" y="152">Managed SQS tests</text>
+    </g>
+    <path d="M28 192H772" stroke="#344860"/>
+    <text x="28" y="224" fill="#f2f6fc" font-size="19" font-weight="700">Local median throughput</text>
+    <text x="772" y="224" fill="#b9c8db" font-size="14" text-anchor="end">ARM64 · 2 workers · concurrency 16 · 2 Dec</text>
+    <path d="M245 246V310 M355 246V310 M465 246V310 M575 246V310 M685 246V310" stroke="#455773"/>
+    <rect x="245" y="252" width="366.85" height="17" rx="4" fill="#85b9f5"/>
+    <rect x="245" y="285" width="412.775" height="17" rx="4" fill="#85e6d5"/>
+    <g fill="#e1eafa" font-size="15">
+      <text x="28" y="266">PostgreSQL</text>
+      <text x="28" y="299">Local SQS (ElasticMQ)</text>
+    </g>
+    <g fill="#f2f6fc" font-size="16" font-weight="700" text-anchor="end">
+      <text x="772" y="266">13.34</text>
+      <text x="772" y="299">15.01</text>
+    </g>
+    <g fill="#b9c8db" font-size="13" text-anchor="middle">
+      <text x="245" y="330">0</text>
+      <text x="355" y="330">4</text>
+      <text x="465" y="330">8</text>
+      <text x="575" y="330">12</text>
+      <text x="685" y="330">16 jobs/s</text>
+    </g>
+  </g>
+</svg>

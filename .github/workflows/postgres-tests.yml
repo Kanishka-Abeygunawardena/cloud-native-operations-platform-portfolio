@@ -1,0 +1,51 @@
+name: PostgreSQL integration tests
+
+"on":
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postgres-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres:
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Check out the revision
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@681c641aba71e4a1c380be3ab5e12ad51f415867 # v7.1.6
+        with:
+          version: "0.13.10"
+          enable-cache: false
+      - name: Sync locked Python 3.14 dependencies
+        run: uv sync --locked --python 3.14.10
+      - name: Verify observability without database access
+        timeout-minutes: 2
+        run: uv run --locked --no-sync python -B -m pytest -p no:cacheprovider -q -W error tests/test_observability.py tests/test_tracing.py
+      - name: Run the existing rollback-only suite
+        run: uv run --locked --no-sync python -B -m scripts.test_disposable_postgres --suite rollback
+      - name: Run the durable commit and rollback suite
+        run: uv run --locked --no-sync python -B -m scripts.test_disposable_postgres --suite durable
+      - name: Run the independent worker suite
+        run: uv run --locked --no-sync python -B -m scripts.test_disposable_postgres --suite worker
+      - name: Verify request idempotency and durable lifecycle history
+        timeout-minutes: 4
+        run: uv run --locked --no-sync python -B -m scripts.test_disposable_postgres --suite job-lifecycle
+      - name: Build and smoke-test the disposable Compose stack and monitoring
+        timeout-minutes: 10
+        run: uv run --locked --no-sync python -B -m scripts.test_container_stack --platform linux/amd64 --observability

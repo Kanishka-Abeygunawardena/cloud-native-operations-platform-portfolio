@@ -1,0 +1,79 @@
+name: Terraform demo validation
+
+"on":
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the revision
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - name: Verify Terraform release and run mocked plans
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          terraform_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$terraform_dir"' EXIT
+          archive="$terraform_dir/terraform.zip"
+          curl --fail --silent --show-error --location --proto '=https' --max-time 90 \
+            --output "$archive" https://releases.hashicorp.com/terraform/1.17.2/terraform_1.17.2_linux_amd64.zip
+          # Published HashiCorp SHA256SUMS, Terraform 1.17.2 linux_amd64.
+          printf '%s  %s\n' 'e6f16b2f0b137ee5729caa8c4e79a3bae4ee261acd198a1fcfa8584a6296605b' "$archive" \
+            | sha256sum --check --strict
+          unzip -q "$archive" terraform -d "$terraform_dir"
+          tf_demo() {
+            env -i PATH=/usr/bin:/bin CHECKPOINT_DISABLE=1 TF_CLI_CONFIG_FILE=/dev/null \
+              AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null \
+              AWS_EC2_METADATA_DISABLED=true AWS_ENDPOINT_URL=http://127.0.0.1:1 \
+              "$terraform_dir/terraform" -chdir=infra/terraform/demo "$@"
+          }
+          tf_demo fmt -check -recursive
+          tf_demo init -backend=false -lockfile=readonly -input=false -no-color
+          tf_demo validate -no-color
+          tf_demo test -no-color -filter=tests/security.tftest.hcl
+      - name: Set up uv
+        uses: astral-sh/setup-uv@681c641aba71e4a1c380be3ab5e12ad51f415867 # v7.1.6
+        with:
+          version: "0.13.10"
+          enable-cache: false
+      - name: Sync locked Python 3.14 dependencies
+        run: uv sync --locked --python 3.14.10 --extra sqs
+      - name: Test the AWS launcher without credentials
+        timeout-minutes: 1
+        run: |
+          env -i PATH="$PATH" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+            .venv/bin/python -B -m pytest -p no:cacheprovider -q -W error tests/test_aws_demo.py
+      - name: Test managed SQS with isolated stubbed AWS SDK
+        timeout-minutes: 2
+        run: |
+          env -i PATH="$PATH" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+            DATABASE_URL=postgresql+psycopg://127.0.0.1:1/unused \
+            .venv/bin/python -B -m pytest -p no:cacheprovider -q -W error tests/test_managed_sqs.py
+      - name: Test disabled release delivery and offline AWS adapter
+        timeout-minutes: 1
+        run: |
+          test_home="$(mktemp -d)"
+          trap 'rm -rf -- "$test_home"' EXIT
+          env -i PATH="$PATH" HOME="$test_home" \
+            .venv/bin/python -B -W error -m unittest discover -s tests -p 'test_release_*.py' -v
+      - name: Test TLS and migrations on disposable PostgreSQL
+        timeout-minutes: 3
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+            .venv/bin/python -B -m scripts.test_disposable_postgres --suite aws-demo

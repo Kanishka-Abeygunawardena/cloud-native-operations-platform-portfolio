@@ -1,0 +1,62 @@
+x-sqs-app: &sqs-app
+  image: "${STACK_IMAGE:?Set by the disposable runner}"
+  platform: "${STACK_PLATFORM:?Set by the disposable runner}"
+  pull_policy: never
+  labels: &labels
+    io.prometheus.container-test-run: "${STACK_RUN_ID:?Set by the disposable runner}"
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  cpus: 0.5
+  mem_limit: 256m
+  memswap_limit: 256m
+  pids_limit: 64
+  stop_grace_period: 35s
+  environment:
+    DATABASE_URL: "${STACK_DATABASE_URL:-}"
+    REQUIRE_DISPOSABLE_DB: "true"
+    EXPECTED_DB_SYSTEM_ID: "${STACK_SYSTEM_ID:-}"
+    JOB_QUEUE_TRANSPORT: sqs-local
+    SQS_RUN_ID: "${STACK_RUN_ID:?Set by the disposable runner}"
+    AWS_EC2_METADATA_DISABLED: "true"
+
+services:
+  db:
+    ports: !reset []
+  api:
+    ports: !reset []
+    environment:
+      JOB_QUEUE_TRANSPORT: sqs-local
+      SQS_RUN_ID: "${STACK_RUN_ID:?Set by the disposable runner}"
+  sqs:
+    image: docker.io/softwaremill/elasticmq-native:1.7.1@sha256:e4580ab9ad1bd5cd37b4ba04911bc5ccc8cd2d9ab4de56ece65acee71c24e05c
+    platform: "${STACK_PLATFORM:?Set by the disposable runner}"
+    user: "10001:10001"
+    labels: *labels
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs:
+      - /data:size=16m,mode=0700,uid=10001,gid=10001
+      - /tmp:size=16m,mode=0700,uid=10001,gid=10001
+    volumes:
+      - ./infra/sqs/elasticmq.conf:/opt/elasticmq.conf:ro
+      - ./infra/sqs/logback.xml:/opt/logback.xml:ro
+  sqs-init:
+    <<: *sqs-app
+    command: [python, -m, cloud_native_operations_platform.sqs_transport, provision]
+  relay:
+    <<: *sqs-app
+    command: [python, -m, cloud_native_operations_platform.sqs_transport, relay]
+  sqs-worker:
+    <<: *sqs-app
+    command: [python, -m, cloud_native_operations_platform.sqs_transport, consume]
+
+networks:
+  default:
+    internal: true

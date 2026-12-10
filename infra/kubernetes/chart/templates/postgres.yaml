@@ -1,0 +1,104 @@
+{{- include "operations.scope" . -}}
+{{- if eq .Values.stage "database" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+spec:
+  type: ClusterIP
+  selector:
+    component: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-headless
+spec:
+  clusterIP: None
+  selector:
+    component: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+spec:
+  serviceName: db-headless
+  replicas: 1
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      component: postgres
+  template:
+    metadata:
+      labels:
+        component: postgres
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 25
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+          imagePullPolicy: IfNotPresent
+          args: [postgres, "-c", "password_encryption=scram-sha-256", "-c", "log_min_error_statement=panic"]
+          securityContext:
+            {{- include "operations.containerSecurity" . | nindent 12 }}
+          env:
+            - name: POSTGRES_DB
+              value: operations_test
+            - name: POSTGRES_USER
+              value: disposable_test
+            - name: POSTGRES_PASSWORD_FILE
+              value: /run/operations/postgres/password
+            - name: POSTGRES_HOST_AUTH_METHOD
+              value: scram-sha-256
+          ports:
+            - containerPort: 5432
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          startupProbe:
+            tcpSocket: {port: 5432}
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [pg_isready, -q, -h, "127.0.0.1", -U, disposable_test, -d, operations_test]
+            periodSeconds: 3
+            timeoutSeconds: 2
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql}
+            - {name: socket, mountPath: /var/run/postgresql}
+            - {name: temporary, mountPath: /tmp}
+            - {name: password, mountPath: /run/operations/postgres, readOnly: true}
+      volumes:
+        - name: socket
+          emptyDir: {sizeLimit: 16Mi}
+        - name: temporary
+          emptyDir: {sizeLimit: 32Mi}
+        - name: password
+          secret:
+            secretName: postgres-bootstrap
+            defaultMode: 0440
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        storageClassName: standard
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 2Gi}
+{{- end }}

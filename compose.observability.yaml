@@ -1,0 +1,69 @@
+services:
+  api:
+    environment:
+      METRICS_PORT: "9100"
+    logging: &bounded-logs
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+        mode: non-blocking
+        max-buffer-size: "1m"
+  worker:
+    environment:
+      METRICS_PORT: "9100"
+    logging: *bounded-logs
+  queue-metrics:
+    container_name: "${STACK_RUN_ID:?Set by the disposable runner}-queue-metrics"
+    image: "${STACK_IMAGE:?Set by the disposable runner}"
+    platform: "${STACK_PLATFORM:?Set by the disposable runner}"
+    pull_policy: never
+    labels: &run-labels
+      io.prometheus.container-test-run: "${STACK_RUN_ID:?Set by the disposable runner}"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.25
+    mem_limit: 192m
+    memswap_limit: 192m
+    pids_limit: 64
+    stop_grace_period: 12s
+    environment:
+      DATABASE_URL: "${STACK_DATABASE_URL:-}"
+      REQUIRE_DISPOSABLE_DB: "true"
+      EXPECTED_DB_SYSTEM_ID: "${STACK_SYSTEM_ID:-}"
+      METRICS_PORT: "9100"
+    logging: *bounded-logs
+    command: ["python", "-m", "cloud_native_operations_platform.queue_metrics"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  collector:
+    image: docker.io/prom/prometheus:v3.13.5@sha256:aafa9d694e6a883c02db516d9f6e5b84e14195f49a2a6456a4cca815edda72b9
+    platform: "${STACK_PLATFORM:?Set by the disposable runner}"
+    labels: *run-labels
+    user: "65534:65534"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 0.5
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 64
+    stop_grace_period: 15s
+    logging: *bounded-logs
+    ports:
+      - "127.0.0.1::9090"
+    volumes:
+      - ./monitoring:/etc/operations-monitoring:ro
+    tmpfs:
+      - /prometheus:uid=65534,gid=65534,mode=0700,size=268435456
+    command:
+      - --config.file=/etc/operations-monitoring/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+      - --storage.tsdb.retention.size=128MB
+      - --query.max-concurrency=2
+      - --query.timeout=10s

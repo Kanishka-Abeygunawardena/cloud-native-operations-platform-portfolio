@@ -1,0 +1,6 @@
+stage: workloads
+appImage: operations-local:lint
+databaseSystemId: "1"
+workerReplicas: 1
+rolloutLabel: initial
+migrationName: migrate

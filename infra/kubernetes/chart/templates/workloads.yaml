@@ -1,0 +1,81 @@
+{{- include "operations.scope" . -}}
+{{- if eq .Values.stage "workloads" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  type: ClusterIP
+  selector:
+    component: api
+  ports:
+    - port: 8000
+---
+{{- range $component := list "api" "worker" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $component }}
+spec:
+  replicas: {{ if eq $component "worker" }}{{ $.Values.workerReplicas }}{{ else }}1{{ end }}
+  progressDeadlineSeconds: 120
+  selector:
+    matchLabels:
+      component: {{ $component }}
+  template:
+    metadata:
+      labels:
+        component: {{ $component }}
+      annotations:
+        operations.example/rollout: {{ $.Values.rolloutLabel | quote }}
+    spec:
+      {{- include "operations.pod" $ | nindent 6 }}
+      terminationGracePeriodSeconds: {{ if eq $component "worker" }}35{{ else }}15{{ end }}
+      initContainers:
+        - name: schema-gate
+          image: {{ $.Values.appImage | quote }}
+          imagePullPolicy: Never
+          command: [python, -m, cloud_native_operations_platform.kind_demo, check]
+          securityContext:
+            {{- include "operations.containerSecurity" $ | nindent 12 }}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          env:
+            {{- include "operations.databaseEnv" (dict "root" $ "secret" "postgres-runtime" "role" "integration_app") | nindent 12 }}
+      containers:
+        - name: {{ $component }}
+          image: {{ $.Values.appImage | quote }}
+          imagePullPolicy: Never
+          securityContext:
+            {{- include "operations.containerSecurity" $ | nindent 12 }}
+          env:
+            {{- include "operations.databaseEnv" (dict "root" $ "secret" "postgres-runtime" "role" "integration_app") | nindent 12 }}
+          {{- if eq $component "api" }}
+          ports:
+            - containerPort: 8000
+          resources:
+            requests: {cpu: 100m, memory: 192Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          startupProbe:
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 2
+            failureThreshold: 20
+          livenessProbe:
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 5
+            timeoutSeconds: 2
+          readinessProbe:
+            httpGet: {path: /ready, port: 8000}
+            periodSeconds: 3
+            timeoutSeconds: 5
+            failureThreshold: 2
+          {{- else }}
+          command: [python, -m, cloud_native_operations_platform.worker]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          {{- end }}
+---
+{{- end }}
+{{- end }}

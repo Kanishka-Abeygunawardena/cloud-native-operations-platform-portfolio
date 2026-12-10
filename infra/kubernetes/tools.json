@@ -1,0 +1,18 @@
+{
+  "kind": {
+    "version": "v0.33.0",
+    "url": "https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-darwin-arm64",
+    "sha256": "0c8c7dbe5e23594a198b786c4bc13dacc101fa6196b0cb0b23a1ca44e61f4b4f"
+  },
+  "helm": {
+    "version": "v4.3.2",
+    "url": "https://get.helm.sh/helm-v4.3.2-darwin-arm64.tar.gz",
+    "sha256": "6f3421de3a8cc2ac578c8cfb33b8edde290dde2871bc1bab12e24f2e5caeaa90"
+  },
+  "kubernetes": {
+    "version": "v1.36.7",
+    "archive": "https://dl.k8s.io/v1.36.7/kubernetes-server-linux-arm64.tar.gz",
+    "sha512": "ec5e9de51538a76a9b808934c82e601ff218daf9e7d4a4216ded50a4a75d6ec86c0566da42e3de0a3630ce8c1f763d0bb35f5a89c639fe5adb4bec19d8f9203b",
+    "kindBaseImage": "docker.io/kindest/base:v20260820-69b56db7@sha256:1e056f822a80e11e300fdd79acc731a1d94504e7f0c9db5bba2bfb5104306178"
+  }
+}

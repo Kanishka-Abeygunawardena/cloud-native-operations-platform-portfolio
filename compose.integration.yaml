@@ -1,0 +1,86 @@
+x-run-labels: &run-labels
+  io.prometheus.container-test-run: "${STACK_RUN_ID:?Set by the disposable runner}"
+
+x-app: &app
+  image: "${STACK_IMAGE:?Set by the disposable runner}"
+  platform: "${STACK_PLATFORM:?Set by the disposable runner}"
+  pull_policy: never
+  labels: *run-labels
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  cpus: 0.5
+  mem_limit: 256m
+  memswap_limit: 256m
+  pids_limit: 64
+  stop_grace_period: 15s
+  environment:
+    DATABASE_URL: "${STACK_DATABASE_URL:-}"
+    REQUIRE_DISPOSABLE_DB: "true"
+    EXPECTED_DB_SYSTEM_ID: "${STACK_SYSTEM_ID:-}"
+
+services:
+  db:
+    image: docker.io/library/postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    labels: *run-labels
+    cpus: 1.5
+    mem_limit: 1g
+    memswap_limit: 1g
+    pids_limit: 128
+    environment:
+      POSTGRES_DB: operations_test
+      POSTGRES_USER: disposable_test
+      POSTGRES_PASSWORD: "${STACK_BOOTSTRAP_PASSWORD:?Set by the disposable runner}"
+    ports:
+      - "127.0.0.1::5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "disposable_test", "-d", "operations_test"]
+      interval: 1s
+      timeout: 2s
+      retries: 15
+
+  migrate:
+    <<: *app
+    environment:
+      DATABASE_URL: "${STACK_MIGRATION_DATABASE_URL:-}"
+      REQUIRE_DISPOSABLE_DB: "true"
+      EXPECTED_DB_SYSTEM_ID: "${STACK_SYSTEM_ID:-}"
+      DISPOSABLE_DB_ROLE: integration_migrator
+    command: ["python", "-m", "cloud_native_operations_platform.kind_demo", "migrate-compose"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    mem_limit: 384m
+    memswap_limit: 384m
+    ports:
+      - "127.0.0.1::8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=4).close()"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "cloud_native_operations_platform.worker"]
+    stop_grace_period: 35s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+networks:
+  default:
+    labels: *run-labels
+
+volumes:
+  pgdata:
+    labels: *run-labels

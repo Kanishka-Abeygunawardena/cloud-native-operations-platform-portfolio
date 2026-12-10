@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="239" viewBox="0 0 800 239" role="img" aria-labelledby="title description">
+  <title id="title">AWS Sydney managed SQS acceptance path</title>
+  <desc id="description">The run verified queue settings and database TLS and committed Alembic head c9a70f16b842. The broker passed the 90-second readiness gate in 43.464 seconds. One job committed, and SQS recorded one send, receive and delete. Terraform removed 46 resources and verified empty state.</desc>
+  <rect x="1" y="1" width="798" height="237" rx="22" fill="#101b2b" stroke="#40516a"/>
+  <g font-family="system-ui, -apple-system, sans-serif">
+    <text x="28" y="47" fill="#f2f6fc" font-size="28" font-weight="700">AWS Sydney acceptance</text>
+    <text x="28" y="73" fill="#b9c8db" font-size="15">ap-southeast-2 · Operator-approved synthetic run · 9 Dec 2026</text>
+    <g fill="#1a2a40" stroke="#344860">
+      <rect x="28" y="98" width="174" height="111" rx="10"/>
+      <rect x="218" y="98" width="174" height="111" rx="10"/>
+      <rect x="408" y="98" width="174" height="111" rx="10"/>
+      <rect x="598" y="98" width="174" height="111" rx="10"/>
+    </g>
+    <path d="M204 154H214m-4-4 4 4-4 4 M394 154H404m-4-4 4 4-4 4 M584 154H594m-4-4 4 4-4 4"
+          fill="none" stroke="#85e6d5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#f2f6fc" font-size="16" font-weight="700">
+      <text x="43" y="129">Verify and migrate</text>
+      <text x="233" y="129">Gate broker</text>
+      <text x="423" y="129">Commit and ack</text>
+      <text x="613" y="129">Verify cleanup</text>
+    </g>
+    <g fill="#85e6d5" font-size="14" font-weight="600">
+      <text x="43" y="159">SQS settings and TLS</text>
+      <text x="233" y="159">43.464 seconds</text>
+      <text x="423" y="159">1 committed job</text>
+      <text x="613" y="159">46 resources removed</text>
+    </g>
+    <g fill="#c4d1e3" font-size="13">
+      <text x="43" y="184">Head c9a70f16b842</text>
+      <text x="233" y="184">90-second limit</text>
+      <text x="423" y="184">1 send, receive, delete</text>
+      <text x="613" y="184">Terraform state empty</text>
+    </g>
+  </g>
+</svg>

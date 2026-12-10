@@ -1,0 +1,33 @@
+groups:
+  - name: operations
+    rules:
+      - alert: ApiMetricsUnavailable
+        expr: (max(up{job="api"}) or vector(0)) == 0
+        for: 30s
+        annotations:
+          summary: Check the API process and its private metrics listener.
+      - alert: WorkerMetricsUnavailable
+        expr: (max(up{job="worker"}) or vector(0)) == 0
+        for: 30s
+        annotations:
+          summary: Check worker processes before investigating a growing backlog.
+      - alert: DatabaseUnavailable
+        expr: operations_database_available{job="queue"} == 0 and up{job="queue"} == 1
+        for: 30s
+        annotations:
+          summary: Check PostgreSQL reachability, identity, and API readiness.
+      - alert: QueueSampleUnavailable
+        expr: |
+          (max(operations_queue_sample_available{job="queue"} and up{job="queue"} == 1)
+          or vector(0)) == 0
+        for: 30s
+        annotations:
+          summary: Check the queue sampler, schema revision, and probe timeouts.
+      - alert: QueueWorkStalled
+        expr: |
+          (operations_queue_oldest_runnable_seconds{job="queue"} > 60)
+          and (operations_queue_sample_available{job="queue"} == 1)
+          and (up{job="queue"} == 1)
+        for: 1m
+        annotations:
+          summary: Check worker availability, errors, and lease recovery.

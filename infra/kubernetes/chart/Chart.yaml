@@ -1,0 +1,6 @@
+apiVersion: v2
+name: operations-local
+description: Disposable local operations platform for the kind test runner
+type: application
+version: 0.1.0
+kubeVersion: ">=1.36.5 <1.37.0"

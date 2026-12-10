@@ -1,0 +1,25 @@
+groups:
+  - name: operations-sqs
+    rules:
+      - alert: SqsDispatchStalled
+        expr: operations_sqs_outbox_oldest_due_seconds{job="queue"} > 60
+        for: 1m
+        annotations:
+          summary: The oldest due SQS outbox event has been waiting for dispatch.
+      - alert: SqsOutboxParked
+        expr: operations_sqs_outbox_events{job="queue",state="parked"} > 0
+        for: 30s
+        annotations:
+          summary: Check the relay and review eligible events for replay.
+      - alert: SqsDeadLetterNonempty
+        expr: operations_sqs_messages{job="queue",queue="dead_letter",state="visible"} > 0
+        for: 30s
+        annotations:
+          summary: Review the local dead-letter queue.
+      - alert: SqsTelemetryUnavailable
+        expr: |
+          ((min(operations_sqs_sample_available{job="queue"}) or vector(0)) == 0)
+          or ((max(up{job="queue"}) or vector(0)) == 0)
+        for: 30s
+        annotations:
+          summary: Check the SQS sampler, PostgreSQL and the broker before interpreting backlog.

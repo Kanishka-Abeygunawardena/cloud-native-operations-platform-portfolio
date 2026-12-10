@@ -1,0 +1,13 @@
+region     = "us-east-1"
+account_id = "000000000000"
+run_id     = "example-run"
+expires_at = "2030-01-01T00:00:00Z"
+zone_ids   = ["use1-az1", "use1-az2"]
+
+# Opt in before foundation and bootstrap if an approved run will use managed queues.
+# enable_managed_sqs = true
+# Separately approve native queue alarms, only with managed SQS.
+# enable_cloudwatch_alarms = true
+
+# After the approved image is published, supply image_digest as sha256:<64 hex characters>.
+# Keep migration_receipt null until the migration task has stopped successfully.
